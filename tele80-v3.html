@@ -243,13 +243,14 @@ function iniciar3d(){
   caja(2.1,2.5,.14,oro,-4.6,1.9,-2.42).rotation.z=.05;caja(1.85,2.25,.04,oscuro,-4.6,1.9,-2.34).rotation.z=.05;
   pon(new THREE.PlaneGeometry(1.65,2.05),new THREE.MeshStandardMaterial({map:foto,roughness:.6}),-4.6,1.9,-2.31).rotation.z=.05;
   caja(24,.12,.12,madera,0,-1.9,-2.45);for(let x=-11;x<=11;x+=1.6)caja(1.3,1.9,.08,madera,x,-3.1,-2.48);
-  pon(new THREE.CylinderGeometry(.22,.38,.45,24,1,true),new THREE.MeshStandardMaterial({color:0xc8955a,emissive:0x6a3d12,side:THREE.DoubleSide}),-2.6,-.7,.2);
+  const fuego=new THREE.MeshStandardMaterial({color:0xc8955a,emissive:0x6a3d12,side:THREE.DoubleSide});
+  pon(new THREE.CylinderGeometry(.22,.38,.45,24,1,true),fuego,-2.6,-.7,.2);
   pon(new THREE.CylinderGeometry(.04,.04,.6,8),oro,-2.6,-1.2,.2);pon(new THREE.CylinderGeometry(.2,.24,.08,20),oro,-2.6,-1.5,.2);
   const lamp=new THREE.PointLight(0xff9c46,.9,7,2);lamp.position.set(-2.6,-.7,.3);e.add(lamp);
   [0x3a1510,0x1d2a1c,0x2a2340].forEach((c,i)=>caja(.9-i*.1,.14,.6,liso(c,.8),2.55,-1.47+i*.14,.3).rotation.y=i*.2-.2);
   caja(9,.04,4,liso(0x2a0c0c,1),0,-4.38,.5);
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=.92;
-  e.add(new THREE.AmbientLight(0x35504f,.3));
+  const ambiente=new THREE.AmbientLight(0x35504f,.3);e.add(ambiente);
   const h=document.createElement("canvas");h.width=512;h.height=256;const k=h.getContext("2d");k.fillStyle="#15131a";k.fillRect(0,0,512,256);k.fillStyle="#ffc27a";k.fillRect(60,50,70,80);k.fillStyle="#8fb0ff";k.fillRect(330,30,90,120);
   const amb=new THREE.CanvasTexture(h);amb.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(r);const env=pm.fromEquirectangular(amb).texture;
   [metal,barniz,oscuro].forEach(m=>{m.envMap=env;m.needsUpdate=true});
@@ -302,7 +303,10 @@ function iniciar3d(){
   abrirPuerta=()=>{if(!sustos)return false;const n=Date.now();aperturas=aperturas.filter(x=>n-x<240000);if(aperturas.length>=2)return false;aperturas.push(n);giro=-.75;clearTimeout(cierra);cierra=setTimeout(()=>giro=0,6000);return true};
   addEventListener("resize",ajustar);ajustar();
   r.setAnimationLoop(t=>{
-    foco.intensity=R()<.03?.2:1+Math.sin(t/300)*.08;tele.intensity=apagada?0:.8+R()*.4;tic();
+    const musica=$("tv").classList.contains("musica-pixelada");
+    foco.intensity=musica?0:R()<.03?.2:1+Math.sin(t/300)*.08;
+    tele.intensity=apagada?0:musica?3.5:.8+R()*.4;
+    lamp.intensity=musica?0:.9;ambiente.intensity=musica?0:.3;luna.intensity=musica?0:1.2;fuego.emissiveIntensity=musica?0:1;tic();
     hoja.rotation.y+=((sustos?giro:0)-hoja.rotation.y)*.015;
     polvo.rotation.y=t/40000;
     if($("ruido").style.display==="block")nieve();
@@ -348,9 +352,24 @@ try{iniciar3d()}catch(e){plano()}
   let a,activo=false,fade,iniciada=false;
   const tv=$("tv"),pantalla=$("cancion"),ctx=pantalla.getContext("2d");
   const diapositivas=fotos.map(src=>{const img=new Image();img.src=src;return img});
-  let pase,finPase;
+  let pase,finPase,interferencia;
+  function mostrarSinSenal(){
+    const ruido=ctx.createImageData(pantalla.width,pantalla.height);
+    for(let i=0;i<ruido.data.length;i+=4){
+      const gris=R()*255;
+      ruido.data[i]=ruido.data[i+1]=ruido.data[i+2]=gris;
+      ruido.data[i+3]=255;
+    }
+    ctx.putImageData(ruido,0,0);
+    for(let i=0;i<5;i++){
+      if(R()<.65){ctx.fillStyle=R()<.5?"#fff":"#202020";ctx.fillRect(0,R()*pantalla.height,pantalla.width,1+R()*3)}
+    }
+    ctx.fillStyle=R()<.15?"#fff":"#d8d8d8";
+    ctx.font="bold 9px monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("SIN SEÑAL",pantalla.width/2+(R()-.5)*8,pantalla.height/2);
+  }
   function iniciarVisual(){
-    clearInterval(pase);clearTimeout(finPase);
+    clearInterval(pase);clearTimeout(finPase);clearInterval(interferencia);
     tv.classList.add("musica-pixelada");
     pantalla.style.display="block";
     let n=0;
@@ -360,10 +379,13 @@ try{iniciar3d()}catch(e){plano()}
     };
     mostrar();
     pase=setInterval(mostrar,150);
-    finPase=setTimeout(()=>{clearInterval(pase);pantalla.style.display="none"},2700);
+    finPase=setTimeout(()=>{
+      clearInterval(pase);mostrarSinSenal();
+      interferencia=setInterval(mostrarSinSenal,90);
+    },2700);
   }
   function terminarVisual(){
-    clearInterval(pase);clearTimeout(finPase);
+    clearInterval(pase);clearTimeout(finPase);clearInterval(interferencia);
     pantalla.style.display="none";
     tv.classList.remove("musica-pixelada");
   }
